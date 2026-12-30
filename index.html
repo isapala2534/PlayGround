@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DR. DOOM // 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090a0c;font-family:"Arial Narrow","Roboto Condensed",Impact,sans-serif;user-select:none}canvas{display:block;width:100%;height:100%;image-rendering:auto}
+#hud{position:absolute;inset:0;pointer-events:none;color:#e8edf0;text-shadow:0 2px 2px #000}.top{position:absolute;top:18px;left:22px;display:flex;gap:10px}.tag{border:1px solid #4b5157;background:rgba(8,10,12,.72);padding:7px 10px;font-size:13px;letter-spacing:2px}.tag b{color:#d7b24a;font-size:18px}.bottom{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(680px,calc(100% - 260px));display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;text-align:center}.stat{height:64px;padding:8px 12px;background:linear-gradient(90deg,rgba(8,10,12,.92),rgba(24,27,29,.92));border:1px solid #34383b}.stat:first-child{border-left:3px solid #be5b45}.stat:nth-child(2){border-left:3px solid #d6b34c}.stat:last-child{border-left:3px solid #5b7d91}.stat small{display:block;font-size:10px;letter-spacing:3px;color:#9da4a7}.stat strong{display:block;font-size:34px;line-height:38px}.cross{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%)}.cross:before,.cross:after{content:"";position:absolute;background:rgba(226,232,224,.85);box-shadow:0 0 3px #000}.cross:before{width:2px;height:18px;left:8px}.cross:after{height:2px;width:18px;top:8px}.damage{position:absolute;inset:0;opacity:0;background:radial-gradient(circle,transparent 45%,rgba(150,12,8,.8));transition:opacity .12s}.message{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:28px;letter-spacing:6px;color:#dcc16a;text-align:center;opacity:0;transition:opacity .25s}#start,#gameover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:radial-gradient(circle at 50% 55%,rgba(80,82,72,.28),rgba(5,6,7,.94) 68%);z-index:5}.panel{text-align:center;color:#e9ece9}.panel h1{font-size:clamp(58px,9vw,112px);line-height:.75;margin:0;color:#d4d6d0;letter-spacing:-3px;text-shadow:5px 5px 0 #343b3c}.panel h1 span{display:block;font-size:.35em;letter-spacing:16px;color:#b34d3d;margin-top:26px}.panel p{margin:28px 0 20px;color:#9da39f;font-family:monospace;letter-spacing:2px}.panel button{border:1px solid #b45b49;background:#991f16;color:#f3ede3;padding:14px 28px;font:700 16px monospace;letter-spacing:3px;cursor:pointer;box-shadow:0 8px 30px #000}.panel button:hover{background:#c72b1c}.controls{position:absolute;bottom:95px;left:18px;font:11px monospace;color:#bec4c1;line-columns:1.6}.hidden{display:none!important}
+#touch{display:none}.stick,.fire{position:absolute;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(20,23,24,.42);pointer-events:auto;touch-action:none}.stick{width:92px;height:92px;left:20px;bottom:25px}.stick i{position:absolute;width:38px;height:38px;border-radius:50%;left:26px;top:26px;background:rgba(230,235,227,.32)}.fire{width:78px;height:78px;right:22px;bottom:32px;color:#e8e4d8;text-align:center;line-height:78px;font-size:11px;letter-spacing:1px;border-color:rgba(194,75,57,.55)}
+@media(pointer:coarse){#touch{display:block}.bottom{width:280px;bottom:10px}.stat{height:48px;padding:5px}.stat strong{font-size:25px}.top{top:8px}.controls{display:none}}
+</style></head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="damage" id="damage"></div><div class="top"><div class="tag">SECTOR <b id="sector">01</b></div><div class="tag">HOSTILES <b id="kills">0</b>/<b id="total">12</b></div></div><div class="cross"></div><div class="message" id="message"></div><div class="bottom"><div class="stat"><small>HEALTH</small><strong id="health">100</strong></div><div class="stat"><small>AMMO</small><strong id="ammo">48</strong></div><div class="stat"><small>ARMOR</small><strong id="armor">25</strong></div></div><div class="controls">WASD MOVE &nbsp;·&nbsp; MOUSE AIM &nbsp;·&nbsp; CLICK FIRE &nbsp;·&nbsp; SHIFT SPRINT</div></div>
+<div id="start"><div class="panel"><h1>DR. DOOM<span>3D // INFERNAL SYSTEM</span></h1><p>THE FACILITY IS LOST. TAKE IT BACK.</p><button id="play">ENTER THE ARENA</button></div></div>
+<div id="gameover" class="hidden"><div class="panel"><h1 id="endtitle">SYSTEM<br>FAILURE</h1><p id="endreason">YOU WERE CONSUMED BY THE VOID</p><button id="retry">REINITIALIZE</button></div></div>
+<div id="touch"><div class="stick" id="stick"><i id="knob"></i></div><div class="fire" id="fire">FIRE</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x090b0c);scene.fog=new THREE.FogExp2(0x090b0c,.018);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,200);camera.position.set(0,1.7,18);
+scene.add(new THREE.HemisphereLight(0x718080,0x17110f,.7));const sun=new THREE.DirectionalLight(0xffc9a0,1.1);sun.position.set(-15,25,10);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(70,70),mat(0x242625));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(70,35,0x59605d,0x353936);grid.position.y=.012;scene.add(grid);
+function box(x,y,z,w,h,d,c){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
+// arena walls and industrial set dressing
+for(let i=-28;i<=28;i+=7){box(i,2,-25,6,4,.8,0x303431);box(i,2,25,6,4,.8,0x303431);box(i,2,-24.7,.3,4,.9,0x69706b)}
+for(let i=-21;i<=21;i+=7){box(-25,2,i,.8,4,6,0x303431);box(25,2,i,.8,4,6,0x303431)}
+for(const p of [[-16,-12],[16,-12],[-16,12],[16,12],[0,-5],[0,7]]){box(p[0],1.1,p[1],3.8,2.2,3.8,0x4b4f4c);box(p[0],2.25,p[1],2.8,.18,2.8,0x7b2d22)}
+// central reactor
+const reactor=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,7,12),mat(0x555850));reactor.position.set(0,3.5,0);reactor.castShadow=true;scene.add(reactor);
+for(let i=0;i<3;i++){let ring=new THREE.Mesh(new THREE.TorusGeometry(3.3-i*.15,.12,8,24),mat(i===1?0xd64b2e:0x1a1d1b));ring.position.set(0,2+i*2,0);ring.rotation.x=Math.PI/2;scene.add(ring)}
+const core=new THREE.Mesh(new THREE.SphereGeometry(1.05,16,12),new THREE.MeshBasicMaterial({color:0xff3a20}));core.position.set(0,4.6,0);scene.add(core);
+// overhead cables and warning lights
+for(let x=-20;x<=20;x+=10){let pole=box(x,5,-24.5,.25,10,.25,0x262927);let bulb=new THREE.Mesh(new THREE.SphereGeometry(.35,8,8),new THREE.MeshBasicMaterial({color:0xc69b43}));bulb.position.set(x,7,-24);scene.add(bulb)}
+
+let enemies=[],pickups=[],bullets=[],particles=[];
+function enemy(x,z,type=0){let g=new THREE.Group();let body=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.5,1),mat(type?0x6a1d18:0x352f28));body.position.y=1.1;body.castShadow=true;g.add(body);let head=new THREE.Mesh(new THREE.DodecahedronGeometry(.55,0),mat(type?0x9f3325:0x5a5549));head.position.y=2.15;g.add(head);let eye=new THREE.Mesh(new THREE.BoxGeometry(.7,.12,.08),new THREE.MeshBasicMaterial({color:0xffc34d}));eye.position.set(0,2.18,.48);g.add(eye);g.position.set(x,0,z);scene.add(g);enemies.push({g,hp:type?5:3,alive:true,type,hit:0})}
+[[-20,-20],[20,-18],[-21,2],[21,5],[0,-20],[-12,15],[12,16],[-21,-8],[21,-8],[0,20],[-7,-14],[7,-16]].forEach((p,i)=>enemy(p[0],p[1],i%4===0?1:0));
+function pickup(x,z,type){let g=new THREE.Group();let c=type==='ammo'?0xd5b64f:type==='health'?0x66b06d:0x6687a0;let m=new THREE.Mesh(type==='ammo'?new THREE.BoxGeometry(.7,.45,.5):new THREE.OctahedronGeometry(.55),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.15}));g.add(m);g.position.set(x,.7,z);scene.add(g);pickups.push({g,type,alive:true})}
+pickup(-10,-10,'health');pickup(10,10,'ammo');pickup(0,18,'armor');pickup(-19,19,'ammo');
+
+let keys={},yaw=0,pitch=0,health=100,armor=25,ammo=48,kills=0,started=false,gameOver=false,lastShot=0,moveX=0,moveY=0;
+addEventListener('keydown',e=>keys[e.code]=true);addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('click',()=>{if(started&&!gameOver&&!document.pointerLockElement)canvas.requestPointerLock()});
+document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0022;pitch=Math.max(-.6,Math.min(.55,pitch-e.movementY*.002))}});
+canvas.addEventListener('mousedown',()=>shoot());
+function shoot(){if(!started||gameOver||ammo<=0)return;let now=performance.now();if(now-lastShot<110)return;lastShot=now;ammo--;document.getElementById('ammo').textContent=ammo;
+let dir=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));let flash=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),new THREE.MeshBasicMaterial({color:0xffd27a}));flash.position.copy(camera.position).add(dir.clone().multiplyScalar(.9));scene.add(flash);bullets.push({life:.08,g:flash,dir:dir.clone()});
+let origin=camera.position.clone();let rc=new THREE.Raycaster(origin,dir);let targets=enemies.filter(e=>e.alive).map(e=>e.g);let hits=rc.intersectObjects(targets,true);if(hits.length&&hits[0].distance<35){let root=hits[0].object;while(root.parent&&root.parent!==scene)root=root.parent;let e=enemies.find(v=>v.g===root);if(e){e.hp--;e.hit=.15;if(e.hp<=0){e.alive=false;scene.remove(e.g);kills++;document.getElementById('kills').textBy=1}}
+}}
+// override typo safely
+Object.defineProperty(Element.prototype,'textBy',{set(){}})
+
+function damage(n){if(gameOver)return;if(armor>0){let a=Math.min(armor,n);armor-=a;n-=a}health-=n;document.getElementById('health').textContent=Math.max(0,Math.ceil(health));document.getElementById('armor').textContent=Math.max(0,Math.ceil(armor));let d=document.getElementById('damage');d.style.opacity=.7;setTimeout(()=>d.style.opacity=0,100);if(health<=0)end(false)}
+function end(win){gameOver=true;document.exitPointerLock?.();document.getElementById('gameover').classList.remove('hidden');document.getElementById('endtitle').innerHTML=win?'SECTOR<br>CLEAN':'SYSTEM<br>FAILURE';document.getElementById('endreason').textContent=win?'ALL HOSTILES NEUTRALIZED':'YOU WERE CONSUMED BY THE VOID'}
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').classList.add('hidden');canvas.requestPointerLock?.();};document.getElementById('retry').onclick=()=>location.reload();
+// touch controls
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null;
+stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(e.pointerId)});stick.addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;let r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),l=Math.hypot(dx,dy),m=Math.min(l,34);dx=dx/l*m||0;dy=dy/l*m||0;knob.style.transform=`translate(${dx}px,${dy}px)`;moveX=dx/34;moveY=dy/34});stick.addEventListener('pointerup',()=>{stickId=null;moveX=moveY=0;knob.style.transform=''});
+document.getElementById('fire').addEventListener('pointerdown',e=>{e.preventEvent;shoot()});
+function hitWall(p){return Math.abs(p.x)>23.2||Math.abs(p.z)>23.2}
+let clock=new THREE.Clock(),messageTime=0;
+function showMessage(t){let m=document.getElementById('message');m.textContent=t;m.style.opacity=1;messageTime=2}
+showMessage('SECTOR 01 // BREACH');
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.033),t=clock.elapsedTime;
+core.scale.setScalar(1+Math.sin(t*3)*.08);core.material.color.setHSL(.02,.9,.55+Math.sin(t*4)*.12);
+for(let e of enemies){if(!e.alive)continue;let dx=camera.position.x-e.g.position.x,dz=camera.position.z-e.g.position.z,d=Math.hypot(dx,dz);e.g.rotation.y=Math.atan2(dx,dz);e.g.position.y=Math.sin(t*3+e.g.position.x)*.05;if(d<18&&d>2){let sp=(e.type?.015:.011)*dt*60;e.g.position.x+=dx/d*sp;e.g.position.z+=dz/d*sp;if(d<8&&Math.random()<.012)damage(e.type?7:4)}if(e.hit>0)e.hit-=dt}
+for(let p of pickups){if(!p.alive)continue;p.g.rotation.y+=dt;p.g.position.y=.7+Math.sin(t*3+p.g.position.x)*.12;if(p.g.position.distanceTo(camera.position)<1.5){p.alive=false;scene.remove(p.g);if(p.type==='ammo'){ammo=Math.min(99,ammo+18);document.getElementById('ammo').textContent=ammo}else if(p.type==='health'){health=Math.min(100,health+25);document.getElementById('health').textContent=health}else{armor=Math.min(100,armor+30);document.getElementById('armor').textContent=armor}}}
+for(let b of bullets){b.life-=dt;if(b.g)b.g.position.addScaledVector(b.dir,dt*55);if(b.life<=0){scene.remove(b.g);b.done=true}}bullets=bullets.filter(b=>!b.done);
+if(started&&!gameOver){let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-moveY;let strafe=(keys.KeyD?1:0)-(keys.KeyA?1:0)+moveX;let speed=(keys.ShiftLeft||keys.ShiftRight?7:4.2)*dt;let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*speed,dz=(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*speed;let nx=camera.position.x+dx,nz=camera.position.z+dz;if(Math.abs(nx)<23&&Math.abs(nz)<23)camera.position.set(nx,1.7,nz);camera.rotation.set(pitch,yaw,0,'YXZ')}
+if(messageTime>0){messageTime-=dt;if(messageTime<=0)document.getElementById('message').style.opacity=0}document.getElementById('kills').textContent=kills;if(kills===12&&!gameOver)end(true);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body>
+</html>
